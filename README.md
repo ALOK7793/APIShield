@@ -61,7 +61,9 @@ It implements JWT authentication, role-based authorization, resource ownership c
 
 ## API Endpoints
 
-Base URL: `http://localhost:8080`
+**Live Base URL:** `https://apishield-888p.onrender.com`
+
+**Local Base URL:** `http://localhost:8080`
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
@@ -158,13 +160,29 @@ Swagger allows developers to:
 - Execute API requests directly from the browser.
 - Authenticate using JWT tokens to test protected endpoints.
 
-### Access Swagger UI
+## Live Deployment
 
-Start APIShield and open:
+APIShield is deployed on Render.
 
-```text
-http://localhost:8080/swagger-ui/index.html
-```
+- **Base URL:** [https://apishield-888p.onrender.com](https://apishield-888p.onrender.com)
+- **Swagger UI:** [https://apishield-888p.onrender.com/swagger-ui/index.html](https://apishield-888p.onrender.com/swagger-ui/index.html)
+
+### API Documentation
+
+Use Swagger UI to explore and test the available REST API endpoints.
+
+For authenticated endpoints:
+1. Register a user.
+2. Log in to receive a JWT token.
+3. Click **Authorize** in Swagger UI.
+4. Enter your JWT token.
+5. Execute protected API requests.
+
+### Local Development
+
+For local development, Swagger UI is available at:
+
+[http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
 
 ### Testing authenticated endpoints
 
@@ -179,11 +197,18 @@ http://localhost:8080/swagger-ui/index.html
 
 The generated API specification is available at:
 
+**Live:**
+```text
+https://apishield-888p.onrender.com/v3/api-docs
+```
+
+**Local:**
 ```text
 http://localhost:8080/v3/api-docs
 ```
 
 Swagger documentation is publicly accessible, but protected API endpoints still require valid authentication and authorization.
+
 ## Run Locally
 
 ### Requirements
@@ -288,9 +313,9 @@ APIShield/
 │   │   │   ├── config/
 │   │   │   ├── controller/
 │   │   │   ├── dto/
+│   │   │   ├── requests/
 │   │   │   ├── entity/
 │   │   │   ├── repository/
-│   │   │   ├── security/
 │   │   │   └── service/
 │   │   └── resources/
 │   │       ├── application.properties

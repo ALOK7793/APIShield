@@ -11,6 +11,8 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import java.util.Map;
+import org.springframework.web.bind.annotation.GetMapping;
 
 @Configuration
 public class SecurityConfig {
@@ -64,6 +66,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
                         // All remaining endpoints require authentication
+                        .requestMatchers("/").permitAll()
                         .anyRequest().authenticated()
                 )
 

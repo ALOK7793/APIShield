@@ -7,6 +7,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.Map;
+import org.springframework.web.bind.annotation.GetMapping;
 
 @RestController
 public class RequestController {
@@ -31,5 +33,13 @@ public class RequestController {
                     .status(HttpStatus.TOO_MANY_REQUESTS)
                     .body("REQUEST BLOCKED: Rate limit exceeded");
         }
+    }
+    @GetMapping("/")
+    public Map<String, String> home() {
+        return Map.of(
+                "application", "APIShield",
+                "status", "running",
+                "documentation", "/swagger-ui/index.html"
+        );
     }
 }

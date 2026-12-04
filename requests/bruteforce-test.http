@@ -1,0 +1,18 @@
+
+### Failed login 1
+POST http://localhost:8080/api/login/failed
+
+### Failed login 2
+POST http://localhost:8080/api/login/failed
+
+### Failed login 3
+POST http://localhost:8080/api/login/failed
+
+### Failed login 4
+POST http://localhost:8080/api/login/failed
+
+### Failed login 5
+POST http://localhost:8080/api/login/failed
+
+### Failed login 6
+POST http://localhost:8080/api/login/failed

@@ -2,21 +2,16 @@
 package com.apishield.service;
 
 import com.apishield.dto.RegisterRequest;
+import com.apishield.entity.OutboxEvent;
+import com.apishield.repository.OutboxEventRepository;
 import com.apishield.repository.UserRepository;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.doAnswer;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -28,33 +23,33 @@ class AuthServiceTransactionTest {
     @Autowired
     private UserRepository userRepository;
 
-    @MockitoBean
-    private SecurityAuditService securityAuditService;
+    @Autowired
+    private OutboxEventRepository outboxEventRepository;
 
     @Test
-    void registrationShouldRollbackWhenAuditLoggingFails() {
+    void registrationShouldPersistUserAndOutboxEvent() {
 
-        String email = "rollback-" + UUID.randomUUID() + "@example.com";
+        String email = "outbox-" + System.nanoTime() + "@example.com";
 
         RegisterRequest request = new RegisterRequest();
-        request.setUsername("Rollback Test");
+        request.setUsername("Outbox Test");
         request.setEmail(email);
-        request.setPassword("TestPassword123");
+        request.setPassword("TestPassword123!");
 
-        doAnswer(invocation -> {
-            userRepository.flush();
-            throw new RuntimeException("Simulated audit failure");
-        }).when(securityAuditService).logEvent(
-                eq("USER_REGISTERED"),
-                eq(email),
-                isNull(),
-                eq("New user registered")
-        );
+        authService.register(request);
 
-        assertThrows(RuntimeException.class,
-                () -> authService.register(request));
+        assertTrue(userRepository.findByEmail(email).isPresent());
 
-        assertFalse(userRepository.existsByEmail(email),
-                "User should not exist after transaction rollback");
+        OutboxEvent event = outboxEventRepository
+                .findTop100ByPublishedFalseOrderByCreatedAtAsc()
+                .stream()
+                .filter(e -> email.equals(e.getEmail()))
+                .findFirst()
+                .orElseThrow(() ->
+                        new AssertionError("Outbox event was not saved"));
+
+        assertEquals("USER_REGISTERED", event.getEventType());
+        assertEquals(email, event.getEmail());
+        assertTrue(!event.isPublished());
     }
 }

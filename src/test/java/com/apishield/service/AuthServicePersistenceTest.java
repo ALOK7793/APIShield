@@ -2,7 +2,6 @@
 package com.apishield.service;
 
 import com.apishield.dto.RegisterRequest;
-import com.apishield.entity.SecurityEvent;
 import com.apishield.repository.SecurityEventRepository;
 import com.apishield.repository.UserRepository;
 
@@ -11,9 +10,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.time.Duration;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.awaitility.Awaitility.await;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -38,26 +39,30 @@ class AuthServicePersistenceTest {
         request.setEmail(email);
         request.setPassword("TestPassword123");
 
-        // Perform actual registration using the real audit service.
+        // Register the user.
         authService.register(request);
 
-        // Verify user was saved.
+        // User registration is synchronous.
         assertTrue(
                 userRepository.findByEmail(email).isPresent(),
                 "Registered user should exist in database"
         );
 
-        // Verify registration audit event was saved.
-        boolean auditEventExists = securityEventRepository.findAll()
-                .stream()
-                .anyMatch(event ->
-                        "USER_REGISTERED".equals(event.getEventType())
-                                && email.equals(event.getEmail())
-                );
+        // Kafka consumer saves the audit event asynchronously.
+        await()
+                .atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> {
+                    boolean auditEventExists = securityEventRepository.findAll()
+                            .stream()
+                            .anyMatch(event ->
+                                    "USER_REGISTERED".equals(event.getEventType())
+                                            && email.equals(event.getEmail())
+                            );
 
-        assertTrue(
-                auditEventExists,
-                "USER_REGISTERED audit event should exist in database"
-        );
+                    assertTrue(
+                            auditEventExists,
+                            "USER_REGISTERED audit event should exist in database"
+                    );
+                });
     }
 }

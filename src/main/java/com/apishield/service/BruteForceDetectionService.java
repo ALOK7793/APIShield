@@ -1,6 +1,7 @@
 
 package com.apishield.service;
 
+import com.apishield.dto.SecurityEventMessage;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -20,7 +21,7 @@ public class BruteForceDetectionService {
     private static final Duration BLOCK_DURATION =
             Duration.ofMinutes(15);
 
-    private final SecurityAuditService securityAuditService;
+    private final SecurityEventProducer securityEventProducer;
 
     private final ConcurrentHashMap<String, List<Instant>> failedAttempts =
             new ConcurrentHashMap<>();
@@ -29,8 +30,9 @@ public class BruteForceDetectionService {
             new ConcurrentHashMap<>();
 
     public BruteForceDetectionService(
-            SecurityAuditService securityAuditService) {
-        this.securityAuditService = securityAuditService;
+            SecurityEventProducer securityEventProducer) {
+
+        this.securityEventProducer = securityEventProducer;
     }
 
     public boolean recordFailedAttempt(String ip) {
@@ -66,12 +68,14 @@ public class BruteForceDetectionService {
 
                 generateAlert(ip, currentAttempts);
 
-                securityAuditService.logEvent(
+                SecurityEventMessage event = new SecurityEventMessage(
                         "IP_BLOCKED",
                         null,
                         ip,
                         "IP blocked after repeated failed login attempts"
                 );
+
+                securityEventProducer.publishEvent(event);
             }
 
             return true;

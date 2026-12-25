@@ -1,9 +1,12 @@
 
 package com.apishield.service;
 
-import com.apishield.dto.RegisterRequest;
 import com.apishield.dto.LoginRequest;
+import com.apishield.dto.RegisterRequest;
+import com.apishield.dto.SecurityEventMessage;
+import com.apishield.entity.OutboxEvent;
 import com.apishield.entity.User;
+import com.apishield.repository.OutboxEventRepository;
 import com.apishield.repository.UserRepository;
 
 import org.springframework.http.HttpStatus;
@@ -16,26 +19,28 @@ import org.springframework.web.server.ResponseStatusException;
 public class AuthService {
 
     private final UserRepository userRepository;
+    private final OutboxEventRepository outboxEventRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final BruteForceDetectionService bruteForceDetectionService;
-    private final SecurityAuditService securityAuditService;
+    private final SecurityEventProducer securityEventProducer;
 
     public AuthService(
             UserRepository userRepository,
+            OutboxEventRepository outboxEventRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             BruteForceDetectionService bruteForceDetectionService,
-            SecurityAuditService securityAuditService) {
+            SecurityEventProducer securityEventProducer) {
 
         this.userRepository = userRepository;
+        this.outboxEventRepository = outboxEventRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.bruteForceDetectionService = bruteForceDetectionService;
-        this.securityAuditService = securityAuditService;
+        this.securityEventProducer = securityEventProducer;
     }
 
-    // Register user and save audit event in one transaction
     @Transactional
     public void register(RegisterRequest request) {
 
@@ -58,12 +63,14 @@ public class AuthService {
 
         userRepository.save(user);
 
-        securityAuditService.logEvent(
+        OutboxEvent event = new OutboxEvent(
                 "USER_REGISTERED",
                 email,
                 null,
                 "New user registered"
         );
+
+        outboxEventRepository.save(event);
     }
 
     public String login(LoginRequest request, String ip) {
@@ -77,19 +84,13 @@ public class AuthService {
             );
         }
 
-        User user = userRepository.findByEmail(email)
-                .orElse(null);
+        User user = userRepository.findByEmail(email).orElse(null);
 
         if (user == null) {
-
             bruteForceDetectionService.recordFailedAttempt(ip);
 
-            securityAuditService.logEvent(
-                    "LOGIN_FAILED",
-                    email,
-                    ip,
-                    "Invalid email or password"
-            );
+            publishLoginEvent("LOGIN_FAILED", email, ip,
+                    "Invalid email or password");
 
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
@@ -103,15 +104,10 @@ public class AuthService {
         );
 
         if (!passwordMatches) {
-
             bruteForceDetectionService.recordFailedAttempt(ip);
 
-            securityAuditService.logEvent(
-                    "LOGIN_FAILED",
-                    email,
-                    ip,
-                    "Invalid email or password"
-            );
+            publishLoginEvent("LOGIN_FAILED", email, ip,
+                    "Invalid email or password");
 
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
@@ -121,13 +117,20 @@ public class AuthService {
 
         bruteForceDetectionService.resetFailedAttempts(ip);
 
-        securityAuditService.logEvent(
-                "LOGIN_SUCCESS",
-                email,
-                ip,
-                "User logged in successfully"
-        );
+        publishLoginEvent("LOGIN_SUCCESS", email, ip,
+                "User logged in successfully");
 
         return jwtService.generateToken(user.getEmail());
+    }
+
+    private void publishLoginEvent(
+            String eventType,
+            String email,
+            String ip,
+            String details) {
+
+        securityEventProducer.publishEvent(
+                new SecurityEventMessage(eventType, email, ip, details)
+        );
     }
 }

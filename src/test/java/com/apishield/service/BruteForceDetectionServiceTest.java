@@ -1,65 +1,97 @@
 
 package com.apishield.service;
 
+import com.apishield.dto.SecurityEventMessage;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.*;
 
 class BruteForceDetectionServiceTest {
 
+    private SecurityEventProducer securityEventProducer;
+    private BruteForceDetectionService bruteForceDetectionService;
+
+    @BeforeEach
+    void setUp() {
+        securityEventProducer = mock(SecurityEventProducer.class);
+
+        bruteForceDetectionService =
+                new BruteForceDetectionService(securityEventProducer);
+    }
+
     @Test
-    void ipShouldNotBeBlockedAfterFiveFailedAttempts() {
-
-        SecurityAuditService auditService =
-                mock(SecurityAuditService.class);
-
-        BruteForceDetectionService service =
-                new BruteForceDetectionService(auditService);
+    void shouldAllowFirstFiveFailedAttempts() {
 
         String ip = "192.168.1.10";
 
-        for (int i = 0; i < 5; i++) {
-            service.recordFailedAttempt(ip);
+        for (int i = 1; i <= 5; i++) {
+            assertFalse(
+                    bruteForceDetectionService.recordFailedAttempt(ip)
+            );
         }
 
-        assertFalse(service.isBlocked(ip));
+        assertFalse(bruteForceDetectionService.isBlocked(ip));
+
+        verify(securityEventProducer, never()).publishEvent(any());
     }
 
     @Test
-    void ipShouldBeBlockedAfterSixFailedAttempts() {
-
-        SecurityAuditService auditService =
-                mock(SecurityAuditService.class);
-
-        BruteForceDetectionService service =
-                new BruteForceDetectionService(auditService);
+    void shouldBlockIpAfterSixthFailedAttempt() {
 
         String ip = "192.168.1.20";
 
-        for (int i = 0; i < 6; i++) {
-            service.recordFailedAttempt(ip);
+        for (int i = 1; i <= 5; i++) {
+            bruteForceDetectionService.recordFailedAttempt(ip);
         }
 
-        assertTrue(service.isBlocked(ip));
+        assertTrue(
+                bruteForceDetectionService.recordFailedAttempt(ip)
+        );
+
+        assertTrue(bruteForceDetectionService.isBlocked(ip));
+
+        ArgumentCaptor<SecurityEventMessage> captor =
+                ArgumentCaptor.forClass(SecurityEventMessage.class);
+
+        verify(securityEventProducer, times(1))
+                .publishEvent(captor.capture());
+
+        assertEquals("IP_BLOCKED", captor.getValue().getEventType());
+        assertEquals(ip, captor.getValue().getIpAddress());
     }
 
     @Test
-    void blockedIpShouldRemainBlocked() {
-
-        SecurityAuditService auditService =
-                mock(SecurityAuditService.class);
-
-        BruteForceDetectionService service =
-                new BruteForceDetectionService(auditService);
+    void shouldPublishOnlyOneBlockEventForSameIp() {
 
         String ip = "192.168.1.30";
 
-        for (int i = 0; i < 6; i++) {
-            service.recordFailedAttempt(ip);
+        for (int i = 1; i <= 7; i++) {
+            bruteForceDetectionService.recordFailedAttempt(ip);
         }
 
-        assertTrue(service.isBlocked(ip));
-        assertTrue(service.isBlocked(ip));
+        verify(securityEventProducer, times(1)).publishEvent(any());
+    }
+
+    @Test
+    void shouldResetFailedAttemptsAfterSuccessfulLogin() {
+
+        String ip = "192.168.1.40";
+
+        for (int i = 1; i <= 4; i++) {
+            bruteForceDetectionService.recordFailedAttempt(ip);
+        }
+
+        bruteForceDetectionService.resetFailedAttempts(ip);
+
+        for (int i = 1; i <= 5; i++) {
+            assertFalse(
+                    bruteForceDetectionService.recordFailedAttempt(ip)
+            );
+        }
+
+        assertFalse(bruteForceDetectionService.isBlocked(ip));
     }
 }
